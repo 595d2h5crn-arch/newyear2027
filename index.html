@@ -138,37 +138,54 @@
     const y = (Math.random() - 0.5) * 120;
     noBtn.style.transform = `translate(${x}px, ${y}px)`;
   }
-
-  // Task 3: Scratch
+  // Task 3: Scratch (fixed for mobile touch)
   function initScratch() {
     const c = document.getElementById('scratchCanvas');
     const ctx = c.getContext('2d');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, c.width, c.height);
     ctx.fillStyle = '#ffd166';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.fillStyle = '#5c3d00';
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Scratch Here ✨', c.width/2, c.height/2 + 6);
-    let scratching = false, count = 0;
-    const scratch = (x, y) => {
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill();
-      count++;
-      if (count > 18) document.getElementById('scratchNext').style.display = 'inline-block';
-    };
+    ctx.fillText('Scratch Here ✨', c.width / 2, c.height / 2 + 6);
+
+    let scratching = false, count = 0, revealed = false;
+
     const getPos = (e) => {
       const r = c.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return { x: clientX - r.left, y: clientY - r.top };
+      const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      const clientX = touch ? touch.clientX : e.clientX;
+      const clientY = touch ? touch.clientY : e.clientY;
+      return {
+        x: (clientX - r.left) * (c.width / r.width),
+        y: (clientY - r.top) * (c.height / r.height)
+      };
     };
-    c.addEventListener('mousedown', () => scratching = true);
-    window.addEventListener('mouseup', () => scratching = false);
-    c.addEventListener('mousemove', e => { if (scratching) { const p = getPos(e); scratch(p.x, p.y); } });
-    c.addEventListener('touchstart', () => scratching = true);
-    c.addEventListener('touchmove', e => { e.preventDefault(); const p = getPos(e); scratch(p.x, p.y); });
-  }
 
+    const scratchAt = (e) => {
+      if (e.cancelable) e.preventDefault();
+      const p = getPos(e);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 26, 0, Math.PI * 2);
+      ctx.fill();
+      count++;
+      if (!revealed && count > 10) {
+        revealed = true;
+        document.getElementById('scratchNext').style.display = 'inline-block';
+      }
+    };
+
+    c.onmousedown = (e) => { scratching = true; scratchAt(e); };
+    window.onmouseup = () => { scratching = false; };
+    c.onmousemove = (e) => { if (scratching) scratchAt(e); };
+
+    c.ontouchstart = (e) => { scratching = true; scratchAt(e); };
+    c.ontouchmove = (e) => { if (scratching) scratchAt(e); };
+    c.ontouchend = () => { scratching = false; };
+  }
   // Final Fireworks
   const fw = document.getElementById('fw');
   const fctx = fw.getContext('2d');
